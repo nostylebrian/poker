@@ -249,7 +249,7 @@ function cardHtml(c,cls){
 var isHost=false,code='',myName='',token='',isReload=false;
 function ssGet(k){try{return sessionStorage.getItem(k)}catch(e){return null}}
 function ssSet(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}
-function hostToken(){var t=lsGet('poker.hosttoken');if(!t){t='h'+rid(24);lsSet('poker.hosttoken',t)}return t}
+function hostToken(){var t=lsGet('poker.hosttoken');if(!t){t=lsGet('poker.token')||('h'+rid(24));lsSet('poker.hosttoken',t)}return t}
 function clientToken(fresh){
   var st=ssGet('poker.ctok.'+code);isReload=!fresh&&!!st;
   var t=fresh?null:(st||lsGet('poker.ctok.'+code));
