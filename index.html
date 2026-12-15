@@ -154,7 +154,8 @@ button.chip:active:not(:disabled),.chip.pop{transform:translateY(-6px)}
 }
 
 /* player phone */
-.ply{max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:10px 12px 0}
+.ply{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:10px 12px 0;overflow:hidden}
+.ply .arena{flex:1;min-height:300px;height:auto;margin-top:6px}
 .ply-top{display:flex;align-items:center;gap:12px}
 .brandsm{font:800 22px/1 var(--f-num);letter-spacing:.3px;flex:1}
 .brandsm span{font-size:15px;color:var(--rose);margin-left:6px;letter-spacing:2px}
@@ -163,8 +164,8 @@ button.chip:active:not(:disabled),.chip.pop{transform:translateY(-6px)}
 .camtog i{width:26px;height:15px;border-radius:10px;background:rgba(244,238,223,.25);position:relative;transition:background .15s}
 .camtog i::after{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:var(--ivory);transition:transform .15s}
 .camtog.on i{background:var(--good)}.camtog.on i::after{transform:translateX(11px)}
-.arena.compact{height:min(108vw,430px);margin-top:14px}
-.arena.compact .rail{inset:9% 9% 7%;padding:10px}
+.arena.compact{}
+.arena.compact .rail{inset:8% 9% 6%;padding:10px}
 .arena.compact .brand{font-size:18px;letter-spacing:4px;bottom:22%}
 .arena.compact .pot{font-size:36px}
 .arena.compact .potl{font-size:12px}
@@ -184,15 +185,12 @@ button.chip:active:not(:disabled),.chip.pop{transform:translateY(-6px)}
 .arena.compact .bet{font-size:14px;padding:2px 6px 2px 3px}
 .arena.compact .bet::before{width:13px;height:13px;box-shadow:inset 0 0 0 3px #B3261E}
 .arena.compact .db{width:18px;height:18px;font-size:10px;right:-5px;top:-6px}
-.heroz{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:4px;min-height:112px}
-.mycards{display:flex;gap:8px}
-.mycards .card{--w:68px}
-.hinfo{min-width:120px}.hlab{font-size:12px;color:var(--rose)}
+.mycards{display:flex;gap:8px;justify-content:center;margin:0 0 10px}
+.mycards .card{--w:clamp(64px,9vh,92px)}
 .mycards .card:first-child{transform:rotate(-4deg)}.mycards .card:last-child{transform:rotate(4deg)}
 .mycards.folded .card{filter:brightness(.5) saturate(.5)}
-.hand{margin-top:4px;font:700 24px/1.05 var(--f-num);letter-spacing:.4px;color:var(--brass-hi);min-height:22px}
-.wait{color:var(--rose);text-align:center;max-width:280px;margin:0}
-.dock{position:sticky;bottom:0;margin:auto -12px 0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--room) 16%)}
+.wait{color:var(--rose);text-align:center;max-width:300px;margin:6px auto 12px}
+.dock{flex:none;margin:0 auto;width:100%;max-width:560px;padding:4px 0 calc(10px + env(safe-area-inset-bottom))}
 .stake{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 .stake .amt{font:800 34px/1 var(--f-num);color:var(--brass-hi);flex:1}
 .stake .amt.zero{color:var(--rose-dim)}
@@ -208,6 +206,14 @@ button.chip:active:not(:disabled),.chip.pop{transform:translateY(-6px)}
 .waitbar{text-align:center;color:var(--rose);padding:14px;border-radius:16px;background:rgba(0,0,0,.3);margin-bottom:10px}
 .minor{display:flex;gap:8px;justify-content:center;padding:10px 0 2px}
 .minor .btn{padding:8px 14px;font-size:14px}
+
+.ply.wide{padding:14px 24px 0}
+.ply.wide .arena{margin-top:4px}
+.ply.wide .rail{inset:9% 8% 6%}
+.ply.wide .board .card{--w:clamp(48px,6.5vh,70px)}
+.ply.wide .pot{font-size:clamp(40px,6vh,60px)}
+.ply.wide .seat .hc .card{--w:34px}
+.ply.wide .tray{max-width:420px;margin-left:auto;margin-right:auto}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -614,21 +620,11 @@ function renderPlayer(){
   var s=S;
   if(!s||!me||!s.players[me]){app.innerHTML='<div class="land"><div class="land-in" style="text-align:center"><p class="sub">Taking your seat…</p>'+netHtml()+'</div></div>';return}
   var my=s.players[me];
-  var holding=my.in&&myHole&&myHoleHand===s.handNo;
-  var hero='';
-  if(holding){
-    var fresh=animHand!==s.handNo;animHand=s.handNo;
-    hero='<div class="mycards'+(my.folded?' folded':'')+'">'+card(myHole[0],fresh?'deal':'')+card(myHole[1],fresh?'deal d2':'')+'</div>'+
-      '<div class="hinfo"><div class="hlab">'+(my.folded?'':'Your hand')+'</div><div class="hand">'+esc(my.folded?'Folded':handName())+'</div></div>';
-  }else{
-    var msg=!my.sitting?'You’re sitting out. Sit back in to be dealt the next hand.':my.chips===0?'You’re out of chips. Rebuy to keep playing.':isLive(s)?'You’ll be dealt in next hand.':'You’re seated. Cards show up when the host deals.';
-    hero='<p class="wait">'+msg+'</p>';
-  }
-  app.innerHTML='<div class="ply">'+
+  var wide=window.innerWidth>=760;
+  app.innerHTML='<div class="ply'+(wide?' wide':'')+'">'+
     '<div class="ply-top"><div class="brandsm">Poor Poker <span>'+esc(code)+'</span></div><span class="netdot" title="'+esc(net.t)+'">'+netHtml()+'</span>'+
       '<button class="camtog'+(camOn?' on':'')+'" id="p-cam" aria-pressed="'+camOn+'"><i></i>Camera</button></div>'+
-    tableHtml(s,me,true)+
-    '<div class="heroz">'+hero+'</div>'+
+    tableHtml(s,me,!wide)+
     '<div class="dock" id="dock"></div></div>';
   renderDock();placeVideos();
   $('p-cam').onclick=toggleCam;
@@ -636,16 +632,24 @@ function renderPlayer(){
 function chipHtml(v,i,dis){
   return '<button class="chip c-'+CHIP_COLORS[i]+'" data-v="'+v+'"'+(dis?' disabled':'')+' aria-label="Add '+money(v)+'"><span>'+chipLabel(v)+'</span></button>';
 }
+function heroCards(s,my){
+  if(my.in&&myHole&&myHoleHand===s.handNo){
+    var fresh=animHand!==s.handNo;animHand=s.handNo;
+    return '<div class="mycards'+(my.folded?' folded':'')+'">'+card(myHole[0],fresh?'deal':'')+card(myHole[1],fresh?'deal d2':'')+'</div>';
+  }
+  var msg=!my.sitting?'You’re sitting out. Sit back in to be dealt the next hand.':my.chips===0?'You’re out of chips. Rebuy to keep playing.':isLive(s)?'You’ll be dealt in next hand.':'You’re seated. Cards show up when the host deals.';
+  return '<p class="wait">'+msg+'</p>';
+}
 function renderDock(){
   var d=$('dock'),s=S;if(!d)return;
-  var my=s.players[me],lv=isLive(s);
+  var my=s.players[me],lv=isLive(s),hc=heroCards(s,my);
   var minor='<div class="minor">'+(my.sitting?'<button class="btn" id="p-out">Sit out</button>':'<button class="btn main" id="p-in">Sit back in</button>')+
     (my.chips===0&&!(lv&&my.in)?'<button class="btn main" id="p-rebuy">Rebuy '+money(s.buyin)+'</button>':'')+'</div>';
   var mine=lv&&s.toAct===me&&my.in&&!my.folded&&!my.allIn;
   if(!mine){
     var w='';
     if(lv&&my.in&&!my.folded&&!my.allIn)w='<div class="waitbar">Waiting for '+esc(nm(s.toAct))+'</div>';
-    d.innerHTML=w+minor;wireMinor();return;
+    d.innerHTML=hc+w+minor;wireMinor();return;
   }
   if(lastTurnSeq!==s.seq){lastTurnSeq=s.seq;try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
   if(stakeSeq!==s.seq){stake=0;stakeSeq=s.seq}
@@ -658,7 +662,7 @@ function renderDock(){
   else if(stake===toCall){label='Call '+money(toCall);ok=true;type='call'}
   else if(stake<minRaiseAdd){label='Min raise is '+money(minRaiseAdd)}
   else{label=(s.currentBet?'Raise to ':'Bet ')+money(my.bet+stake);ok=true}
-  d.innerHTML='<div class="stake"><div class="amt'+(stake?'':' zero')+'">'+money(stake)+'</div>'+
+  d.innerHTML=hc+'<div class="stake"><div class="amt'+(stake?'':' zero')+'">'+money(stake)+'</div>'+
       '<button class="lnk" id="k-clear"'+(stake?'':' disabled')+'>Clear</button><button class="lnk allin" id="k-all">All in</button></div>'+
     '<div class="tray">'+chips+'</div>'+
     '<div class="row"><button class="ab f" id="a-fold">Fold</button>'+
@@ -840,6 +844,7 @@ function renderHost(){
 }
 
 /* ================= boot ================= */
+var rsT=null;window.addEventListener('resize',function(){clearTimeout(rsT);rsT=setTimeout(function(){if(role==='player')renderPlayer();},150)});
 if(typeof Peer==='undefined'){app.innerHTML='<div class="land"><div class="land-in"><h1>Poor Poker</h1><p class="sub">The game couldn’t load its connection library. Check your internet connection and reload.</p></div></div>'}
 else landing();
 })();
