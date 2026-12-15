@@ -246,7 +246,16 @@ function cardHtml(c,cls){
   var r=RANKS[c%13],s=Math.floor(c/13);
   return '<div class="card '+(s===1||s===2?'r ':'')+(cls||'')+'"><span>'+(r==='T'?'10':r)+'</span><small>'+SUITS[s]+'</small></div>';
 }
-var isHost=false,code='',myName='',token=lsGet('poker.token')||(function(){var t=rid(24);lsSet('poker.token',t);return t})();
+var isHost=false,code='',myName='',token='',isReload=false;
+function ssGet(k){try{return sessionStorage.getItem(k)}catch(e){return null}}
+function ssSet(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}
+function hostToken(){var t=lsGet('poker.hosttoken');if(!t){t='h'+rid(24);lsSet('poker.hosttoken',t)}return t}
+function clientToken(fresh){
+  var st=ssGet('poker.ctok.'+code);isReload=!fresh&&!!st;
+  var t=fresh?null:(st||lsGet('poker.ctok.'+code));
+  if(!t){t='c'+rid(24)}
+  ssSet('poker.ctok.'+code,t);lsSet('poker.ctok.'+code,t);return t;
+}
 var me=null,S=null,myHole=null,myHoleHand=-1,net='',peer=null,conn=null,showLog=false,raiseTo=0,actSig='',lastErr='';
 /* host-only */
 var T=null,P=null,tok2pid={},conns={},autoDeal=true,autoTimer=null,offTimer=null;
@@ -272,7 +281,7 @@ function landing(){
     else{code=c;lsSet('poker.last',JSON.stringify({role:'client',code:code,name:n}));startClient()}
   };
   var last=null;try{last=JSON.parse(lsGet('poker.last'))}catch(e){}
-  if(last&&last.name&&((hash&&last.role==='client'&&last.code===hash)||(!hash&&last.role==='host'))){
+  if(last&&last.name&&((hash&&last.role==='client'&&last.code===hash&&ssGet('poker.ctok.'+hash))||(!hash&&last.role==='host'))){
     myName=last.name;code=last.code;if(last.role==='host'){startHost()}else{startClient()}return;
   }
   $('l-join').onclick=function(){go(false)};$('l-host').onclick=function(){go(true)};
@@ -281,7 +290,7 @@ function landing(){
 
 /* ---------- client ---------- */
 function startClient(){
-  isHost=false;setNet('connecting…');$('main').innerHTML='<div class="msg">Connecting to the table…</div>';
+  isHost=false;token=clientToken(false);setNet('connecting…');$('main').innerHTML='<div class="msg">Connecting to the table…</div>';
   var retry=null;
   function open(){
     try{if(peer)peer.destroy()}catch(e){}
@@ -289,7 +298,7 @@ function startClient(){
     peer.on('open',function(){
       conn=peer.connect('pkr-'+code,{reliable:true,serialization:'json'});
       var to=setTimeout(function(){if(!conn.open){setNet('table not found','bad');later()}},9000);
-      conn.on('open',function(){clearTimeout(to);setNet('live','ok');conn.send({t:'join',tok:token,name:myName})});
+      conn.on('open',function(){clearTimeout(to);setNet('live','ok');conn.send({t:'join',tok:token,name:myName,re:isReload})});
       conn.on('data',onData);
       conn.on('close',function(){setNet('reconnecting…','bad');later()});
       conn.on('error',function(){later()});
@@ -302,6 +311,7 @@ function startClient(){
 function onData(m){
   if(!m||!m.t)return;
   if(m.t==='welcome'){me=m.pid}
+  else if(m.t==='dup'){token=clientToken(true);try{conn.send({t:'join',tok:token,name:myName})}catch(e){}}
   else if(m.t==='state'){S=m.s;render()}
   else if(m.t==='hole'){myHole=m.cards;myHoleHand=m.hand;render()}
   else if(m.t==='err'){lastErr=m.msg;setNet(m.msg,'bad');setTimeout(function(){setNet('live','ok')},2500)}
@@ -387,7 +397,7 @@ function startHost(){
   if(!T){T=newTable({sb:5,bb:10,buyin:1000});P=null;tok2pid={}}
   T.names=T.names||{};
   T.order.forEach(function(u){T.players[u].online=false});
-  me=addPlayer(token,myName);
+  token=hostToken();me=addPlayer(token,myName);
   if(live()&&!P){voidHand()}
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){})}catch(e){}
   peer=new Peer('pkr-'+code,{config:ICE});
@@ -398,6 +408,8 @@ function startHost(){
       if(!m||!m.t)return;
       if(m.t==='join'){
         if(typeof m.tok!=='string'||m.tok.length<16||m.tok.length>64)return;
+        var ep=tok2pid[m.tok];
+        if(ep===me||(!m.re&&ep&&conns[ep]&&conns[ep]!==c&&conns[ep].open)){try{c.send({t:'dup'})}catch(e){}return}
         var nme=String(m.name||'Player').trim().slice(0,16)||'Player';
         pid=addPlayer(m.tok,nme);conns[pid]=c;
         sendTo(pid,{t:'welcome',pid:pid});sendTo(pid,{t:'state',s:T});sendHole(pid);publish(false);
