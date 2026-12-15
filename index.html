@@ -214,6 +214,34 @@ button.chip:active:not(:disabled),.chip.pop{transform:translateY(-6px)}
 .ply.wide .pot{font-size:clamp(40px,6vh,60px)}
 .ply.wide .seat .hc .card{--w:34px}
 .ply.wide .tray{max-width:420px;margin-left:auto;margin-right:auto}
+
+/* big cams */
+.seat.camon .pl{flex-direction:column;gap:4px;padding:6px 6px 7px;border-radius:16px;text-align:center;min-width:0}
+.seat.camon .av{width:156px;height:117px;border-radius:12px;font-size:44px}
+.seat.camon{width:172px}
+.seat.camon .hc{position:absolute;top:-10px;right:-14px;margin:0;z-index:2;gap:2px}
+.seat.camon .hc .card{--w:30px}
+.seat.camon .nm{max-width:160px}
+.arena.compact .seat.camon{width:96px}
+.arena.compact .seat.camon .av{width:88px;height:66px;border-radius:10px;font-size:28px}
+.arena.compact .seat.camon .hc{top:-8px;right:-10px}
+.arena.compact .seat.camon .hc .card{--w:22px}
+.arena.compact .seat.camon .nm{max-width:96px}
+.ply.wide .seat.camon .av{width:156px;height:117px}
+.dockrow{display:flex;gap:12px;align-items:stretch}
+.selfcam{flex:none;width:132px;align-self:flex-start;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#000;position:relative;box-shadow:0 0 0 1px rgba(244,238,223,.16),0 6px 16px rgba(0,0,0,.4)}
+.selfcam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.selfcam video.mirror{transform:scaleX(-1)}
+.dockmain{flex:1;min-width:0}
+.dockmain .tray{gap:4px}
+@media (max-width:520px){
+  .selfcam{width:92px}
+  .dockmain .chip{width:44px;height:44px}.dockmain .chip::before{inset:6px}.dockmain .chip span{font-size:13px}
+  .dockmain .ab{font-size:14px;padding:15px 4px}
+  .dockmain .stake .amt{font-size:28px}
+}
+.ply.wide .dock{max-width:720px}
+.ply.wide .selfcam{width:180px;aspect-ratio:4/3}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -475,7 +503,7 @@ function landing(errMsg){
 function seatPos(i,n,compact){
   var a=Math.PI/2+(2*Math.PI*i)/n;
   if(compact)return {x:50+42*Math.cos(a),y:51+41*Math.sin(a),bx:50+26*Math.cos(a),by:51+29*Math.sin(a)};
-  return {x:50+46*Math.cos(a),y:50+44*Math.sin(a),bx:50+29*Math.cos(a),by:50+27*Math.sin(a)};
+  return {x:50+45*Math.cos(a),y:50+40*Math.sin(a),bx:50+29*Math.cos(a),by:50+26*Math.sin(a)};
 }
 function tableHtml(s,hero,compact){
   var order=s.order.slice();
@@ -485,7 +513,7 @@ function tableHtml(s,hero,compact){
     var p=s.players[u],pos=seatPos(i,Math.max(n,2),compact);
     var won=s.phase==='showdown'&&s.result&&s.result.awards.filter(function(a){return a.uid===u&&a.amount>0})[0];
     var isHero=u===hero;
-    var cls='seat'+(s.toAct===u?' act':'')+(p.in&&p.folded?' fold':'')+(!p.sitting?' out':'')+(p.online===false?' off':'')+(isHero?' hero':'')+(won?' won':'');
+    var cls='seat'+(s.toAct===u?' act':'')+(p.in&&p.folded?' fold':'')+(!p.sitting?' out':'')+(p.online===false?' off':'')+(isHero?' hero':'')+(won?' won':'')+(p.cam&&!(isHero&&role==='player')?' camon':'');
     var hc='';
     if(p.in&&!p.folded&&!isHero){var sh=s.result&&s.result.shown&&s.result.shown[u];hc=sh?card(sh[0])+card(sh[1]):card(null)+card(null)}
     var note='';
@@ -524,9 +552,11 @@ function videoFor(key,stream,mirror){
 function peerOf(u){var s=src();return s&&s.peerIds&&s.peerIds[u]}
 function placeVideos(){
   var s=src();if(!s)return;
+  var sc=$('selfcam');
+  if(sc&&camOn&&localStream){var sv=videoFor('self',localStream,true);if(sv.parentNode!==sc)sc.appendChild(sv);try{sv.play()}catch(e){}}
   document.querySelectorAll('.av[data-cam]').forEach(function(av){
     var u=av.getAttribute('data-cam'),v=null;
-    if(role==='player'&&u===me&&camOn&&localStream)v=videoFor('self',localStream,true);
+    if(role==='player'&&u===me)return;
     else if(s.players[u]&&s.players[u].cam){var pi=peerOf(u);if(pi&&inStreams[pi])v=videoFor(pi,inStreams[pi],false)}
     if(v){av.classList.add('cam');if(v.parentNode!==av)av.appendChild(v);try{var pr=v.play();pr&&pr.catch&&pr.catch(function(){})}catch(e){}}
   });
@@ -640,6 +670,10 @@ function heroCards(s,my){
   var msg=!my.sitting?'You’re sitting out. Sit back in to be dealt the next hand.':my.chips===0?'You’re out of chips. Rebuy to keep playing.':isLive(s)?'You’ll be dealt in next hand.':'You’re seated. Cards show up when the host deals.';
   return '<p class="wait">'+msg+'</p>';
 }
+function wrapCam(inner){
+  if(!camOn)return inner;
+  return '<div class="dockrow"><div class="selfcam" id="selfcam"></div><div class="dockmain">'+inner+'</div></div>';
+}
 function renderDock(){
   var d=$('dock'),s=S;if(!d)return;
   var my=s.players[me],lv=isLive(s),hc=heroCards(s,my);
@@ -649,7 +683,7 @@ function renderDock(){
   if(!mine){
     var w='';
     if(lv&&my.in&&!my.folded&&!my.allIn)w='<div class="waitbar">Waiting for '+esc(nm(s.toAct))+'</div>';
-    d.innerHTML=hc+w+minor;wireMinor();return;
+    d.innerHTML=hc+wrapCam(w+minor);wireMinor();placeVideos();return;
   }
   if(lastTurnSeq!==s.seq){lastTurnSeq=s.seq;try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
   if(stakeSeq!==s.seq){stake=0;stakeSeq=s.seq}
@@ -662,12 +696,12 @@ function renderDock(){
   else if(stake===toCall){label='Call '+money(toCall);ok=true;type='call'}
   else if(stake<minRaiseAdd){label='Min raise is '+money(minRaiseAdd)}
   else{label=(s.currentBet?'Raise to ':'Bet ')+money(my.bet+stake);ok=true}
-  d.innerHTML=hc+'<div class="stake"><div class="amt'+(stake?'':' zero')+'">'+money(stake)+'</div>'+
+  d.innerHTML=hc+wrapCam('<div class="stake"><div class="amt'+(stake?'':' zero')+'">'+money(stake)+'</div>'+
       '<button class="lnk" id="k-clear"'+(stake?'':' disabled')+'>Clear</button><button class="lnk allin" id="k-all">All in</button></div>'+
     '<div class="tray">'+chips+'</div>'+
     '<div class="row"><button class="ab f" id="a-fold">Fold</button>'+
       (toCall>0?'<button class="ab c" id="a-call">'+(my.chips<=toCall?'All in '+money(my.chips):'Call '+money(toCall))+'</button>':'<button class="ab c" id="a-check">Check</button>')+
-      '<button class="ab r" id="a-bet"'+(ok?'':' disabled')+'>'+label+'</button></div>'+minor;
+      '<button class="ab r" id="a-bet"'+(ok?'':' disabled')+'>'+label+'</button></div>'+minor);placeVideos();
   var act=function(t,a){send({t:'act',seq:s.seq,type:t,amount:a||0});stake=0;d.innerHTML='<div class="waitbar">Sent</div>'};
   $('a-fold').onclick=function(){act('fold')};
   var c=$('a-call');if(c)c.onclick=function(){act('call')};
